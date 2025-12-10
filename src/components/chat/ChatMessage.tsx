@@ -3,6 +3,7 @@ import {
   DyadMarkdownParser,
   VanillaMarkdownParser,
 } from "./DyadMarkdownParser";
+import { LanguageIndicator } from "./LanguageIndicator";
 import { motion } from "framer-motion";
 import { useStreamChat } from "@/hooks/useStreamChat";
 import {
@@ -152,6 +153,17 @@ const ChatMessage = ({ message, isLastMessage }: ChatMessageProps) => {
               ) : (
                 <VanillaMarkdownParser content={message.content} />
               )}
+            </div>
+          )}
+          {/* Language Indicator */}
+          {message.metadata && (
+            <div className="mt-2">
+              <LanguageIndicator
+                detectedLanguage={message.metadata.detectedLanguage}
+                translationApplied={message.metadata.translationApplied}
+                originalText={message.metadata.originalText}
+                translatedText={message.metadata.originalResponse}
+              />
             </div>
           )}
           {(message.role === "assistant" && message.content && !isStreaming) ||

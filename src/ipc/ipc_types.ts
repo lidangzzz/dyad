@@ -84,6 +84,14 @@ export interface Message {
   createdAt?: Date | string;
   requestId?: string | null;
   totalTokens?: number | null;
+  metadata?: {
+    originalText?: string;
+    originalResponse?: string;
+    detectedLanguage?: string;
+    targetLanguage?: string;
+    translationApplied?: boolean;
+    translationError?: boolean;
+  };
 }
 
 export interface Chat {

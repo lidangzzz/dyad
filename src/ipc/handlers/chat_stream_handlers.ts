@@ -15,6 +15,7 @@ import { db } from "../../db";
 import { chats, messages } from "../../db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 import type { SmartContextMode } from "../../lib/schemas";
+import { languageService } from "../../lib/language";
 import {
   constructSystemPrompt,
   readAiRules,
@@ -233,6 +234,19 @@ export function registerChatStreamHandlers() {
         with: {
           messages: {
             orderBy: (messages, { asc }) => [asc(messages.createdAt)],
+            columns: {
+              id: true,
+              chatId: true,
+              role: true,
+              content: true,
+              approvalState: true,
+              sourceCommitHash: true,
+              commitHash: true,
+              requestId: true,
+              maxTokensUsed: true,
+              metadata: true,
+              createdAt: true,
+            },
           },
           app: true, // Include app information
         },
@@ -332,6 +346,26 @@ export function registerChatStreamHandlers() {
 
       // Add user message to database with attachment info
       let userPrompt = req.prompt + (attachmentInfo ? attachmentInfo : "");
+
+      // Process user message for language detection and translation
+      let detectedLanguage = null;
+      let translationApplied = false;
+      let originalPrompt = userPrompt;
+
+      try {
+        const messageProcessing = await languageService.processMessage(userPrompt);
+        if (messageProcessing.translation) {
+          // Translation was applied
+          userPrompt = messageProcessing.processedText;
+          detectedLanguage = messageProcessing.detectedLanguage.isoCode;
+          translationApplied = true;
+          logger.info(`Translated message from ${messageProcessing.detectedLanguage.language} to English`);
+        }
+      } catch (error) {
+        logger.error("Error processing message language:", error);
+        // Continue with original message if translation fails
+      }
+
       // Inline referenced prompt contents for mentions like @prompt:<id>
       try {
         const matches = Array.from(userPrompt.matchAll(/@prompt:(\d+)/g));
@@ -403,6 +437,14 @@ ${componentSnippet}
           chatId: req.chatId,
           role: "user",
           content: userPrompt,
+          metadata: translationApplied ? {
+            originalText: originalPrompt,
+            detectedLanguage,
+            translationApplied,
+          } : {
+            detectedLanguage,
+            translationApplied,
+          },
         })
         .returning();
       const settings = readSettings();
@@ -432,6 +474,19 @@ ${componentSnippet}
         with: {
           messages: {
             orderBy: (messages, { asc }) => [asc(messages.createdAt)],
+            columns: {
+              id: true,
+              chatId: true,
+              role: true,
+              content: true,
+              approvalState: true,
+              sourceCommitHash: true,
+              commitHash: true,
+              requestId: true,
+              maxTokensUsed: true,
+              metadata: true,
+              createdAt: true,
+            },
           },
           app: true, // Include app information
         },
@@ -787,6 +842,19 @@ This conversation includes one or more image attachments. When the user uploads 
             with: {
               messages: {
                 orderBy: (messages, { asc }) => [asc(messages.createdAt)],
+                columns: {
+                  id: true,
+                  chatId: true,
+                  role: true,
+                  content: true,
+                  approvalState: true,
+                  sourceCommitHash: true,
+                  commitHash: true,
+                  requestId: true,
+                  maxTokensUsed: true,
+                  metadata: true,
+                  createdAt: true,
+                },
               },
             },
           });
@@ -1360,29 +1428,80 @@ ${problemReport.problems
         const chatSummary = chatTitle?.[1];
 
         // Update the placeholder assistant message with the full response
-        await db
-          .update(messages)
-          .set({ content: fullResponse })
-          .where(eq(messages.id, placeholderAssistantMessage.id));
+        // If translation was applied to user message, translate response back to user's language
+        let finalResponse = fullResponse;
+        if (translationApplied && detectedLanguage && detectedLanguage !== 'eng') {
+          try {
+            logger.info(`Translating response back to ${detectedLanguage}`);
+            finalResponse = await languageService.translateResponse(fullResponse, detectedLanguage);
+
+            // Update metadata for the assistant message
+            await db
+              .update(messages)
+              .set({
+                content: finalResponse,
+                metadata: {
+                  originalResponse: fullResponse,
+                  targetLanguage: detectedLanguage,
+                  translationApplied: true,
+                }
+              })
+              .where(eq(messages.id, placeholderAssistantMessage.id));
+          } catch (error) {
+            logger.error("Error translating response:", error);
+            // If translation fails, use original response
+            await db
+              .update(messages)
+              .set({
+                content: fullResponse,
+                metadata: {
+                  translationApplied: false,
+                  translationError: true,
+                }
+              })
+              .where(eq(messages.id, placeholderAssistantMessage.id));
+          }
+        } else {
+          // No translation needed, update normally
+          await db
+            .update(messages)
+            .set({ content: fullResponse })
+            .where(eq(messages.id, placeholderAssistantMessage.id));
+        }
         const settings = readSettings();
         if (
           settings.autoApproveChanges &&
           settings.selectedChatMode !== "ask"
         ) {
-          const status = await processFullResponseActions(
-            fullResponse,
-            req.chatId,
-            {
-              chatSummary,
-              messageId: placeholderAssistantMessage.id,
-            }, // Use placeholder ID
-          );
+          // Use the original English response for processing actions (not the translated one)
+        const responseForProcessing = translationApplied ? fullResponse : finalResponse;
+        const status = await processFullResponseActions(
+          responseForProcessing,
+          req.chatId,
+          {
+            chatSummary,
+            messageId: placeholderAssistantMessage.id,
+          }, // Use placeholder ID
+        );
 
           const chat = await db.query.chats.findFirst({
             where: eq(chats.id, req.chatId),
             with: {
               messages: {
                 orderBy: (messages, { asc }) => [asc(messages.createdAt)],
+                columns: {
+                  id: true,
+                  chatId: true,
+                  role: true,
+                  content: true,
+                  approvalState: true,
+                  sourceCommitHash: true,
+                  commitHash: true,
+                  requestId: true,
+                  maxTokensUsed: true,
+                  metadata: true,
+                  createdAt: true,
+                },
               },
             },
           });
