@@ -29,6 +29,7 @@ import { ToolsMcpSettings } from "@/components/settings/ToolsMcpSettings";
 import { ZoomSelector } from "@/components/ZoomSelector";
 import { useSetAtom } from "jotai";
 import { activeSettingsSectionAtom } from "@/atoms/viewAtoms";
+import { CompletionSettings } from "@/components/ai/completion/CompletionSettings";
 
 export default function SettingsPage() {
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -81,6 +82,19 @@ export default function SettingsPage() {
           <GeneralSettings appVersion={appVersion} />
           <WorkflowSettings />
           <AISettings />
+
+          {/* Code Completion Settings */}
+          <div
+            id="code-completion"
+            className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6"
+          >
+            <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
+              Code Completion
+            </h2>
+            <div className="mt-4">
+              <CompletionSettings />
+            </div>
+          </div>
 
           <div
             id="provider-settings"

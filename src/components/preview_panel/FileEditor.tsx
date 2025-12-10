@@ -16,6 +16,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSettings } from "@/hooks/useSettings";
 import { useCheckProblems } from "@/hooks/useCheckProblems";
 import { getLanguage } from "@/utils/get_language";
+import { CompletionIntegration } from "@/components/ai/completion/CompletionIntegration";
 
 interface FileEditorProps {
   appId: number | null;
@@ -227,9 +228,22 @@ export const FileEditor = ({ appId, filePath }: FileEditorProps) => {
             fontFamily: "monospace",
             fontSize: 13,
             lineNumbers: "on",
+            suggestOnTriggerCharacters: true,
+            quickSuggestions: true,
+            suggestSelection: "first",
+            wordBasedSuggestions: true,
+            parameterHints: { enabled: true },
+            acceptSuggestionOnEnter: "on",
+            tabCompletion: "on",
+            suggest: {
+              showKeywords: true,
+              showSnippets: true,
+              showFunctions: true,
+            }
           }}
         />
       </div>
+      <CompletionIntegration editor={editorRef.current} appId={appId} />
     </div>
   );
 };
