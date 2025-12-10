@@ -11,7 +11,8 @@ import { eq } from "drizzle-orm";
 
 import { ImportAppParams, ImportAppResult } from "../ipc_types";
 import { copyDirectoryRecursive } from "../utils/file_utils";
-import { gitCommit, gitAdd, gitInit } from "../utils/git_utils";
+import { vcsCommit, vcsAddAll, vcsInit } from "../utils/vcs_utils";
+import { VCSDetector } from "../utils/vcs_detector";
 
 const logger = log.scope("import-handlers");
 const handle = createLoggedHandler(logger);
@@ -99,20 +100,21 @@ export function registerImportHandlers() {
       // tests.
       await copyDirectoryRecursive(sourcePath, destPath);
 
-      const isGitRepo = await fs
-        .access(path.join(destPath, ".git"))
-        .then(() => true)
-        .catch(() => false);
-      if (!isGitRepo) {
-        // Initialize git repo and create first commit
-        await gitInit({ path: destPath, ref: "main" });
+      // Check if there's already a VCS repository
+      const existingVCS = await VCSDetector.detectFromDisk(destPath);
+      if (!existingVCS) {
+        // Initialize VCS repo and create first commit
+        await vcsInit({
+          path: destPath,
+          ref: "main",
+          type: undefined // Use default/preferred VCS
+        });
 
         // Stage all files
-
-        await gitAdd({ path: destPath, filepath: "." });
+        await vcsAddAll({ path: destPath });
 
         // Create initial commit
-        await gitCommit({
+        await vcsCommit({
           path: destPath,
           message: "Init Dyad app",
         });

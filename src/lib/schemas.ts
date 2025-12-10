@@ -254,6 +254,11 @@ export const UserSettingsSchema = z.object({
   enableAutoFixProblems: z.boolean().optional(),
   enableNativeGit: z.boolean().optional(),
   enableAutoUpdate: z.boolean(),
+
+  // VCS Configuration
+  preferredVCS: z.enum(["git", "mercurial", "svn", "perforce", "auto"]).optional(),
+  vcsExecutablePaths: z.record(z.string(), z.string().optional()).optional(),
+  vcsTimeout: z.number().optional(),
   releaseChannel: ReleaseChannelSchema,
   runtimeMode2: RuntimeMode2Schema.optional(),
   customNodePath: z.string().optional().nullable(),

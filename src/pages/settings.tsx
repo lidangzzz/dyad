@@ -27,6 +27,7 @@ import { RuntimeModeSelector } from "@/components/RuntimeModeSelector";
 import { NodePathSelector } from "@/components/NodePathSelector";
 import { ToolsMcpSettings } from "@/components/settings/ToolsMcpSettings";
 import { ZoomSelector } from "@/components/ZoomSelector";
+import { VCSSettings } from "@/components/settings/vcs-settings";
 import { useSetAtom } from "jotai";
 import { activeSettingsSectionAtom } from "@/atoms/viewAtoms";
 
@@ -169,6 +170,9 @@ export default function SettingsPage() {
               </div>
             </div>
           </div>
+
+          {/* VCS Settings */}
+          <VCSSettings settings={settings} updateSettings={updateSettings} />
 
           {/* Danger Zone */}
           <div
