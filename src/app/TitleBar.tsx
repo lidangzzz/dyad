@@ -12,6 +12,7 @@ import { useDeepLink } from "@/contexts/DeepLinkContext";
 import { useEffect, useState } from "react";
 import { DyadProSuccessDialog } from "@/components/DyadProSuccessDialog";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useBranding } from "@/contexts/BrandingContext";
 import { IpcClient } from "@/ipc/ipc_client";
 import { useUserBudgetInfo } from "@/hooks/useUserBudgetInfo";
 import { UserBudgetInfo } from "@/ipc/ipc_types";
@@ -28,6 +29,7 @@ export const TitleBar = () => {
   const { navigate } = useRouter();
   const location = useLocation();
   const { settings, refreshSettings } = useSettings();
+  const { branding } = useBranding();
   const [isSuccessDialogOpen, setIsSuccessDialogOpen] = useState(false);
   const [showWindowControls, setShowWindowControls] = useState(false);
 
@@ -81,7 +83,18 @@ export const TitleBar = () => {
       <div className="@container z-11 w-full h-11 bg-(--sidebar) absolute top-0 left-0 app-region-drag flex items-center">
         <div className={`${showWindowControls ? "pl-2" : "pl-18"}`}></div>
 
-        <img src={logo} alt="Dyad Logo" className="w-6 h-6 mr-0.5" />
+        {branding.logoUrl ? (
+          <img
+            src={branding.logoUrl}
+            alt={branding.appName || "Dyad Logo"}
+            style={{ height: `${branding.logoHeight || 24}px` }}
+            className="mr-2"
+          />
+        ) : branding.logoText ? (
+          <span className="font-bold text-lg mr-2">{branding.logoText}</span>
+        ) : (
+          <img src={logo} alt="Dyad Logo" className="w-6 h-6 mr-0.5" />
+        )}
         <Button
           data-testid="title-bar-app-name-button"
           variant="outline"
