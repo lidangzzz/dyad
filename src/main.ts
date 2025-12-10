@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, Menu } from "electron";
 import * as path from "node:path";
+import * as os from "node:os";
 import { registerIpcHandlers } from "./ipc/ipc_host";
 import dotenv from "dotenv";
 // @ts-ignore
@@ -72,9 +73,14 @@ if (process.defaultApp) {
 
 export async function onReady() {
   try {
+    // Get projects path (base dyad-apps directory)
+    const projectsPath = path.join(os.homedir(), "dyad-apps");
+
     const backupManager = new BackupManager({
       settingsFile: getSettingsFilePath(),
       dbFile: getDatabasePath(),
+      projectsPath,
+      enableCloudBackup: false, // Can be enabled via settings later
     });
     await backupManager.initialize();
   } catch (e) {
