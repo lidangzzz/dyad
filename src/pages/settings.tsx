@@ -29,6 +29,7 @@ import { ToolsMcpSettings } from "@/components/settings/ToolsMcpSettings";
 import { ZoomSelector } from "@/components/ZoomSelector";
 import { useSetAtom } from "jotai";
 import { activeSettingsSectionAtom } from "@/atoms/viewAtoms";
+import { Settings as SettingsIcon } from "lucide-react";
 
 export default function SettingsPage() {
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -138,6 +139,39 @@ export default function SettingsPage() {
               Tools (MCP)
             </h2>
             <ToolsMcpSettings />
+          </div>
+
+          {/* Enhanced Settings */}
+          <div
+            id="enhanced-settings"
+            className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-1">
+                  Enhanced Settings Manager
+                </h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Advanced settings search, import/export, and management tools
+                </p>
+              </div>
+              <Button
+                onClick={() => router.navigate({ to: "/enhanced-settings" })}
+                className="flex items-center gap-2"
+              >
+                <SettingsIcon className="h-4 w-4" />
+                Open Enhanced Settings
+              </Button>
+            </div>
+            <div className="text-sm text-gray-500 dark:text-gray-400">
+              <ul className="list-disc list-inside space-y-1">
+                <li>Search and filter all settings with advanced queries</li>
+                <li>Export settings for backup or sharing</li>
+                <li>Import settings from files or clipboard</li>
+                <li>View detailed settings metadata and documentation</li>
+                <li>Manage settings backups and restore points</li>
+              </ul>
+            </div>
           </div>
 
           {/* Experiments Section */}
