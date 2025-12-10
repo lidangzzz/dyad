@@ -5,11 +5,12 @@ import {
 } from "drizzle-orm/better-sqlite3";
 import Database from "better-sqlite3";
 import * as schema from "./schema";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import path from "node:path";
 import fs from "node:fs";
 import { getDyadAppPath, getUserDataPath } from "../paths/paths";
 import log from "electron-log";
+import { BackupManager } from "../backup_manager";
+import { createMigrationRunner } from "./migration_runner";
 
 const logger = log.scope("db");
 
@@ -26,9 +27,9 @@ export function getDatabasePath(): string {
 /**
  * Initialize the database connection
  */
-export function initializeDatabase(): BetterSQLite3Database<typeof schema> & {
+export async function initializeDatabase(): Promise<BetterSQLite3Database<typeof schema> & {
   $client: Database.Database;
-} {
+}> {
   if (_db) return _db as any;
 
   const dbPath = getDatabasePath();
@@ -59,12 +60,50 @@ export function initializeDatabase(): BetterSQLite3Database<typeof schema> & {
     const migrationsFolder = path.join(__dirname, "..", "..", "drizzle");
     if (!fs.existsSync(migrationsFolder)) {
       logger.error("Migrations folder not found:", migrationsFolder);
+      return _db as any;
     } else {
       logger.log("Running migrations from:", migrationsFolder);
-      migrate(_db, { migrationsFolder });
+
+      // Initialize backup manager for migration safety
+      const settingsPath = path.join(getUserDataPath(), "settings.json");
+      const backupManager = new BackupManager({
+        settingsFile: settingsPath,
+        dbFile: dbPath,
+      });
+
+      // Create migration runner with backup capability
+      const migrationRunner = createMigrationRunner(backupManager);
+
+      // Run migrations with backup and rollback protection
+      const result = await migrationRunner.runMigrations({
+        db: _db,
+        migrationsFolder,
+        createBackup: true,
+        backupReason: "database_startup_migration",
+      });
+
+      if (!result.success) {
+        logger.error("Migration failed:", result.error);
+        if (result.rollbackSuccessful) {
+          logger.info("Migration was successfully rolled back");
+        } else {
+          logger.error("Migration rollback also failed - database may be in inconsistent state");
+        }
+      } else {
+        logger.info(`Migrations completed successfully. Applied ${result.appliedMigrations.length} migrations`);
+        if (result.backupPath) {
+          logger.info(`Migration backup created at: ${result.backupPath}`);
+        }
+
+        // Verify migration integrity
+        const integrityOk = await migrationRunner.verifyMigrationIntegrity(_db, result.appliedMigrations);
+        if (!integrityOk) {
+          logger.error("Migration integrity verification failed");
+        }
+      }
     }
   } catch (error) {
-    logger.error("Migration error:", error);
+    logger.error("Migration system error:", error);
   }
 
   return _db as any;
