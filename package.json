@@ -38,7 +38,13 @@
     "init-precommit": "husky",
     "pre:e2e": "cross-env E2E_TEST_BUILD=true npm run package",
     "e2e": "playwright test",
-    "e2e:shard": "playwright test --shard"
+    "e2e:shard": "playwright test --shard",
+    "security:scan": "node scripts/security-scan.js",
+    "security:snyk": "npx snyk test --json",
+    "security:semgrep": "npx semgrep --config=.semgrep.yaml --json .",
+    "security:trufflehog": "npx trufflehog filesystem --directory . --json",
+    "security:audit": "npm audit --json",
+    "security:report": "node scripts/generate-security-report.js"
   },
   "keywords": [],
   "author": {
@@ -69,6 +75,7 @@
     "@typescript-eslint/eslint-plugin": "^5.62.0",
     "@typescript-eslint/parser": "^5.62.0",
     "@vitest/ui": "^3.1.1",
+    "audit-ci": "^7.1.0",
     "cross-env": "^7.0.3",
     "drizzle-kit": "^0.30.6",
     "electron": "38.2.2",
@@ -80,6 +87,9 @@
     "oxlint": "^1.8.0",
     "prettier": "3.5.3",
     "rimraf": "^6.0.1",
+    "semgrep": "^0.0.1",
+    "snyk": "^1.1301.1",
+    "trufflehog": "^0.0.5",
     "typescript": "^5.8.3",
     "vite": "^5.4.17",
     "vitest": "^3.1.1"
