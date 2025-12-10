@@ -38,7 +38,12 @@
     "init-precommit": "husky",
     "pre:e2e": "cross-env E2E_TEST_BUILD=true npm run package",
     "e2e": "playwright test",
-    "e2e:shard": "playwright test --shard"
+    "e2e:shard": "playwright test --shard",
+    "deps:update": "node scripts/auto-update-dependencies.js",
+    "deps:update:check": "node scripts/auto-update-dependencies.js --dry-run",
+    "deps:update:conservative": "node scripts/auto-update-dependencies.js --skip-dev --vulnerability-threshold moderate",
+    "deps:update:security": "node scripts/auto-update-dependencies.js --vulnerability-threshold low --skip-compatibility",
+    "deps:check-vulns": "node scripts/vulnerability-scanner.js"
   },
   "keywords": [],
   "author": {
@@ -161,6 +166,7 @@
     "react-shiki": "^0.5.2",
     "recast": "^0.23.11",
     "remark-gfm": "^4.0.1",
+    "semver": "^7.7.3",
     "shell-env": "^4.0.1",
     "shiki": "^3.2.1",
     "sonner": "^2.0.3",
