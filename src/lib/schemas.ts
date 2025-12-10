@@ -220,6 +220,26 @@ export const SmartContextModeSchema = z.enum([
   "deep",
 ]);
 export type SmartContextMode = z.infer<typeof SmartContextModeSchema>;
+
+// Offline mode configuration schemas
+export const OfflineModeConfigSchema = z.object({
+  enableOfflineMode: z.boolean().default(true),
+  preferredOfflineModel: z.enum(["ollama", "lmstudio"]).default("ollama"),
+  maxQueueSize: z.number().min(10).max(500).default(100),
+  syncRetryInterval: z.number().min(60000).default(300000), // 5 minutes default
+  autoSyncOnConnectionRestore: z.boolean().default(true),
+});
+export type OfflineModeConfig = z.infer<typeof OfflineModeConfigSchema>;
+
+export const OfflineAIConfigSchema = z.object({
+  preferredOfflineProvider: z.enum(["ollama", "lmstudio", "none"]).default("ollama"),
+  fallbackModels: z.array(z.string()).default(["llama3.2:3b", "phi3:mini", "mistral:7b"]),
+  enableOfflineGeneration: z.boolean().default(true),
+  maxOfflineTokens: z.number().min(1000).max(8000).default(2000),
+  cacheResponses: z.boolean().default(true),
+});
+export type OfflineAIConfig = z.infer<typeof OfflineAIConfigSchema>;
+
 /**
  * Zod schema for user settings
  */
@@ -257,6 +277,12 @@ export const UserSettingsSchema = z.object({
   releaseChannel: ReleaseChannelSchema,
   runtimeMode2: RuntimeMode2Schema.optional(),
   customNodePath: z.string().optional().nullable(),
+
+  ////////////////////////////////
+  // OFFLINE MODE SETTINGS
+  ////////////////////////////////
+  offlineModeConfig: OfflineModeConfigSchema.optional(),
+  offlineAIConfig: OfflineAIConfigSchema.optional(),
 
   ////////////////////////////////
   // E2E TESTING ONLY.

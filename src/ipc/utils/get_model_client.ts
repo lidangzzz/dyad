@@ -25,6 +25,8 @@ import { LM_STUDIO_BASE_URL } from "./lm_studio_utils";
 import { createOllamaProvider } from "./ollama_provider";
 import { getOllamaApiUrl } from "../handlers/local_model_ollama_handler";
 import { createFallback } from "./fallback_ai_model";
+import { OfflineAIProvider } from "../../lib/offline-ai-provider";
+import { OfflineManager } from "../../lib/offline-manager";
 
 const dyadEngineUrl = process.env.DYAD_ENGINE_URL;
 

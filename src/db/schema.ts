@@ -227,3 +227,39 @@ export const mcpToolConsents = sqliteTable(
   },
   (table) => [unique("uniq_mcp_consent").on(table.serverId, table.toolName)],
 );
+
+// --- Offline Mode Tables ---
+export const offlineQueue = sqliteTable("offline_queue", {
+  id: text("id").primaryKey(),
+  type: text("type").notNull(), // 'chat' | 'github' | 'supabase' | 'neon' | 'vercel' | 'dyad-pro'
+  payload: text("payload").notNull(), // JSON payload
+  timestamp: integer("timestamp").notNull(),
+  retryCount: integer("retry_count").notNull().default(0),
+  priority: text("priority").notNull().default("medium"), // 'low' | 'medium' | 'high'
+  createdAt: integer("created_at", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(unixepoch())`),
+  updatedAt: integer("updated_at", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(unixepoch())`),
+});
+
+export const offlineAICache = sqliteTable("offline_ai_cache", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  cacheKey: text("cache_key").notNull().unique(),
+  modelId: text("model_id").notNull(),
+  messages: text("messages").notNull(), // JSON array of messages
+  response: text("response").notNull(), // JSON response
+  tokensUsed: integer("tokens_used"),
+  createdAt: integer("created_at", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(unixepoch())`),
+  lastAccessed: integer("last_accessed", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(unixepoch())`),
+});
+
+// Relations for offline tables
+export const offlineQueueRelations = relations(offlineQueue, ({}) => ({}));
+
+export const offlineAICacheRelations = relations(offlineAICache, ({}) => ({}));
