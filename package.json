@@ -160,6 +160,7 @@
     "react-resizable-panels": "^2.1.7",
     "react-shiki": "^0.5.2",
     "recast": "^0.23.11",
+    "recharts": "^3.5.1",
     "remark-gfm": "^4.0.1",
     "shell-env": "^4.0.1",
     "shiki": "^3.2.1",

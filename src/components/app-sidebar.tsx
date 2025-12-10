@@ -5,6 +5,7 @@ import {
   HelpCircle,
   Store,
   BookOpen,
+  BarChart3,
 } from "lucide-react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useSidebar } from "@/components/ui/sidebar"; // import useSidebar hook
@@ -42,6 +43,11 @@ const items = [
     icon: Inbox,
   },
   {
+    title: "Dashboard",
+    to: "/dashboard",
+    icon: BarChart3,
+  },
+  {
     title: "Settings",
     to: "/settings",
     icon: Settings,
@@ -62,6 +68,7 @@ const items = [
 type HoverState =
   | "start-hover:app"
   | "start-hover:chat"
+  | "start-hover:dashboard"
   | "start-hover:settings"
   | "start-hover:library"
   | "clear-hover"
@@ -208,6 +215,8 @@ function AppIcons({
                         onHoverChange("start-hover:app");
                       } else if (item.title === "Chat") {
                         onHoverChange("start-hover:chat");
+                      } else if (item.title === "Dashboard") {
+                        onHoverChange("start-hover:dashboard");
                       } else if (item.title === "Settings") {
                         onHoverChange("start-hover:settings");
                       } else if (item.title === "Library") {
