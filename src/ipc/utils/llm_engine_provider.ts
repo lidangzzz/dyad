@@ -9,6 +9,8 @@ import log from "electron-log";
 import { getExtraProviderOptions } from "./thinking_utils";
 import type { UserSettings } from "../../lib/schemas";
 import { LanguageModelV2 } from "@ai-sdk/provider";
+import { logAI, logError, logWarn, withErrorTracking } from "../../lib/logger";
+import { trackError } from "../../lib/error_tracker";
 
 const logger = log.scope("llm_engine_provider");
 
@@ -68,7 +70,11 @@ export function createDyadEngine(
   options: ExampleProviderSettings,
 ): DyadEngineProvider {
   const baseURL = withoutTrailingSlash(options.baseURL);
-  logger.info("creating dyad engine with baseURL", baseURL);
+  logAI("Creating Dyad engine", {
+    baseURL,
+    originalProviderId: options.originalProviderId,
+    dyadOptions: options.dyadOptions
+  });
 
   // Track request ID attempts
   const requestIdAttempts = new Map<string, number>();

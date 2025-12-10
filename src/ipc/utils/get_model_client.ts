@@ -25,6 +25,8 @@ import { LM_STUDIO_BASE_URL } from "./lm_studio_utils";
 import { createOllamaProvider } from "./ollama_provider";
 import { getOllamaApiUrl } from "../handlers/local_model_ollama_handler";
 import { createFallback } from "./fallback_ai_model";
+import { logAI, logError, logWarn, LogLevel, withErrorTracking } from "../../lib/logger";
+import { trackError } from "../../lib/error_tracker";
 
 const dyadEngineUrl = process.env.DYAD_ENGINE_URL;
 
@@ -53,7 +55,8 @@ export interface ModelClient {
 }
 
 const logger = log.scope("getModelClient");
-export async function getModelClient(
+export const getModelClient = withErrorTracking(
+async function getModelClient(
   model: LargeLanguageModel,
   settings: UserSettings,
   // files?: File[],
@@ -62,6 +65,12 @@ export async function getModelClient(
   isEngineEnabled?: boolean;
   isSmartContextEnabled?: boolean;
 }> {
+  logAI("Getting model client", {
+    provider: model.provider,
+    modelName: model.name,
+    hasDyadPro: !!(settings.providerSettings?.auto?.apiKey?.value && settings.enableDyadPro)
+  });
+
   const allProviders = await getLanguageModelProviders();
 
   const dyadApiKey = settings.providerSettings?.auto?.apiKey?.value;
@@ -70,7 +79,9 @@ export async function getModelClient(
   const providerConfig = allProviders.find((p) => p.id === model.provider);
 
   if (!providerConfig) {
-    throw new Error(`Configuration not found for provider: ${model.provider}`);
+    const error = new Error(`Configuration not found for provider: ${model.provider}`);
+    trackError(error, { provider: model.provider, modelName: model.name });
+    throw error;
   }
 
   // Handle Dyad Pro override
@@ -97,13 +108,13 @@ export async function getModelClient(
         settings,
       });
 
-      logger.info(
-        `\x1b[1;97;44m Using Dyad Pro API key for model: ${model.name} \x1b[0m`,
-      );
-
-      logger.info(
-        `\x1b[1;30;42m Using Dyad Pro engine: ${dyadEngineUrl ?? "<prod>"} \x1b[0m`,
-      );
+      logAI("Using Dyad Pro API key", {
+        modelName: model.name,
+        engine: dyadEngineUrl ?? "<prod>",
+        enableLazyEdits: settings.proLazyEditsMode !== "v2" && settings.proLazyEditsMode,
+        enableSmartFilesContext,
+        enableWebSearch: settings.enableProWebSearch
+      });
 
       // Do not use free variant (for openrouter).
       const modelName = model.name.split(":free")[0];
@@ -118,20 +129,27 @@ export async function getModelClient(
         isSmartContextEnabled: enableSmartFilesContext,
       };
     } else {
-      logger.warn(
-        `Dyad Pro enabled, but provider ${model.provider} does not have a gateway prefix defined. Falling back to direct provider connection.`,
-      );
+      logWarn("AI_PROVIDER", "Dyad Pro enabled but provider not supported", {
+        provider: model.provider,
+        modelName: model.name,
+        reason: "No gateway prefix defined"
+      });
       // Fall through to regular provider logic if gateway prefix is missing
     }
   }
   // Handle 'auto' provider by trying each model in AUTO_MODELS until one works
   if (model.provider === "auto") {
+    logAI("Auto provider selected", { modelName: model.name });
+
     if (model.name === "free") {
+      logAI("Using free model fallback");
       const openRouterProvider = allProviders.find(
         (p) => p.id === "openrouter",
       );
       if (!openRouterProvider) {
-        throw new Error("OpenRouter provider not found");
+        const error = new Error("OpenRouter provider not found");
+        trackError(error, { provider: "auto", modelName: model.name });
+        throw error;
       }
       return {
         modelClient: {
@@ -150,6 +168,9 @@ export async function getModelClient(
         isEngineEnabled: false,
       };
     }
+
+    const availableModels: typeof AUTO_MODELS = [];
+
     for (const autoModel of AUTO_MODELS) {
       const providerInfo = allProviders.find(
         (p) => p.id === autoModel.provider,
@@ -161,22 +182,37 @@ export async function getModelClient(
         (envVarName ? getEnvVar(envVarName) : undefined);
 
       if (apiKey) {
-        logger.log(
-          `Using provider: ${autoModel.provider} model: ${autoModel.name}`,
-        );
-        // Recursively call with the specific model found
-        return await getModelClient(
-          {
-            provider: autoModel.provider,
-            name: autoModel.name,
-          },
-          settings,
-        );
+        availableModels.push(autoModel);
+        logAI("Found available model for auto provider", {
+          provider: autoModel.provider,
+          modelName: autoModel.name
+        });
       }
     }
-    // If no models have API keys, throw an error
-    throw new Error(
-      "No API keys available for any model supported by the 'auto' provider.",
+
+    if (availableModels.length === 0) {
+      const error = new Error(
+        "No API keys available for any model supported by the 'auto' provider.",
+      );
+      trackError(error, { provider: "auto", modelName: model.name, checkedProviders: AUTO_MODELS.map(m => m.provider) });
+      throw error;
+    }
+
+    // Use the first available model
+    const selectedModel = availableModels[0];
+    logAI("Auto provider selected model", {
+      provider: selectedModel.provider,
+      modelName: selectedModel.name,
+      availableCount: availableModels.length
+    });
+
+    // Recursively call with the specific model found
+    return await getModelClient(
+      {
+        provider: selectedModel.provider,
+        name: selectedModel.name,
+      },
+      settings,
     );
   }
   return getRegularModelClient(model, settings, providerConfig);
@@ -196,6 +232,23 @@ function getRegularModelClient(
     (providerConfig.envVarName
       ? getEnvVar(providerConfig.envVarName)
       : undefined);
+
+  if (!apiKey) {
+    const error = new Error(`No API key found for provider: ${model.provider}`);
+    trackError(error, {
+      provider: model.provider,
+      modelName: model.name,
+      hasSettingsKey: !!(settings.providerSettings?.[model.provider]?.apiKey?.value),
+      envVarName: providerConfig.envVarName
+    });
+    throw error;
+  }
+
+  logAI("Creating regular model client", {
+    provider: model.provider,
+    modelName: model.name,
+    hasApiKey: !!apiKey
+  });
 
   const providerId = providerConfig.id;
   // Create client based on provider ID or type

@@ -1342,4 +1342,49 @@ export class IpcClient {
   ): Promise<{ isDynamic: boolean; hasStaticText: boolean }> {
     return this.ipcRenderer.invoke("analyze-component", params);
   }
+
+  // --- Monitoring ---
+  public async monitoringGetPerformance() {
+    return this.ipcRenderer.invoke("monitoring:get-performance");
+  }
+
+  public async monitoringCheckHealth() {
+    return this.ipcRenderer.invoke("monitoring:check-health");
+  }
+
+  public async monitoringGetErrors() {
+    return this.ipcRenderer.invoke("monitoring:get-errors");
+  }
+
+  public async monitoringGetAllErrors(options?: { limit?: number; offset?: number }) {
+    return this.ipcRenderer.invoke("monitoring:get-all-errors", options);
+  }
+
+  public async monitoringResolveError(errorId: string) {
+    return this.ipcRenderer.invoke("monitoring:resolve-error", errorId);
+  }
+
+  public async monitoringClearResolved() {
+    return this.ipcRenderer.invoke("monitoring:clear-resolved");
+  }
+
+  public async monitoringGetLogs(level?: number, limit?: number) {
+    return this.ipcRenderer.invoke("monitoring:get-logs", level, limit);
+  }
+
+  public async monitoringRecordRequest(provider: string, responseTime: number, success: boolean) {
+    return this.ipcRenderer.invoke("monitoring:record-request", provider, responseTime, success);
+  }
+
+  public async monitoringExport() {
+    return this.ipcRenderer.invoke("monitoring:export");
+  }
+
+  public async monitoringClearMetrics() {
+    return this.ipcRenderer.invoke("monitoring:clear-metrics");
+  }
+
+  public async monitoringTestLogging() {
+    return this.ipcRenderer.invoke("monitoring:test-logging");
+  }
 }

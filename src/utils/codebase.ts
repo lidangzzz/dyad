@@ -7,6 +7,8 @@ import { glob } from "glob";
 import { AppChatContext } from "../lib/schemas";
 import { readSettings } from "@/main/settings";
 import { AsyncVirtualFileSystem } from "../../shared/VirtualFilesystem";
+import { logFileOperation, logError, logWarn, withErrorTracking } from "../lib/logger";
+import { trackError } from "../lib/error_tracker";
 
 const logger = log.scope("utils/codebase");
 
@@ -429,7 +431,8 @@ export interface CodebaseFileReference extends BaseFile {
  * @param virtualFileSystem - Optional virtual filesystem to apply modifications
  * @returns Object containing formatted output and individual files
  */
-export async function extractCodebase({
+export const extractCodebase = withErrorTracking(
+async function extractCodebase({
   appPath,
   chatContext,
   virtualFileSystem,
@@ -441,13 +444,27 @@ export async function extractCodebase({
   formattedOutput: string;
   files: CodebaseFile[];
 }> {
+  logFileOperation("Starting codebase extraction", {
+    appPath,
+    hasVirtualFileSystem: !!virtualFileSystem
+  });
+
   const settings = readSettings();
   const isSmartContextEnabled =
     settings?.enableDyadPro && settings?.enableProSmartFilesContextMode;
 
   try {
     await fsAsync.access(appPath);
-  } catch {
+  } catch (error) {
+    trackError(error as Error, {
+      operation: "extractCodebase",
+      appPath,
+      step: "access_check"
+    });
+    logFileOperation("Directory access failed", {
+      appPath,
+      error: (error as Error).message
+    });
     return {
       formattedOutput: `# Error: Directory ${appPath} does not exist or is not accessible`,
       files: [],
@@ -607,7 +624,15 @@ export async function extractCodebase({
   const formattedOutput = formattedFiles.join("");
 
   const endTime = Date.now();
-  logger.log("extractCodebase: time taken", endTime - startTime);
+  const duration = endTime - startTime;
+
+  logFileOperation("Codebase extraction completed", {
+    appPath,
+    fileCount: filesArray.length,
+    durationMs: duration,
+    isSmartContextEnabled
+  });
+
   if (IS_TEST_BUILD) {
     // Why? For some reason, file ordering is not stable on Windows.
     // This is a workaround to ensure stable ordering, although
@@ -620,6 +645,7 @@ export async function extractCodebase({
     files: filesArray,
   };
 }
+);
 
 /**
  * Sort files by their modification timestamp (oldest first)
