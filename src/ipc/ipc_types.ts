@@ -581,3 +581,41 @@ export interface AnalyseComponentParams {
   appId: number;
   componentId: string;
 }
+
+// Fine-tuning related types
+export interface CreateDatasetParams {
+  name: string;
+  description?: string;
+  appId?: number;
+}
+
+export interface PrepareDatasetFromCodebaseParams {
+  datasetId: number;
+  codebasePath: string;
+}
+
+export interface PrepareDatasetFromChatHistoryParams {
+  datasetId: number;
+  appId: number;
+}
+
+export interface CreateJobParams {
+  name: string;
+  description?: string;
+  baseModel: string;
+  datasetId: number;
+  epochs?: number;
+  learningRate?: number;
+  batchSize?: number;
+  validationSplit?: number;
+  hyperparameters?: Record<string, any>;
+}
+
+export interface EvaluateModelParams {
+  jobId: number;
+  testDatasetPath?: string;
+}
+
+export interface IpcMainHandler {
+  (ipc: any): void;
+}

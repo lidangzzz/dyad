@@ -1342,4 +1342,102 @@ export class IpcClient {
   ): Promise<{ isDynamic: boolean; hasStaticText: boolean }> {
     return this.ipcRenderer.invoke("analyze-component", params);
   }
+
+  // Fine-tuning methods
+  async createFineTuningDataset(params: {
+    name: string;
+    description?: string;
+    appId?: number;
+  }): Promise<{ success: boolean; datasetId?: number; error?: string }> {
+    return this.ipcRenderer.invoke("fine-tuning:create-dataset", params);
+  }
+
+  async prepareDatasetFromCodebase(params: {
+    datasetId: number;
+    codebasePath: string;
+  }): Promise<{ success: boolean; error?: string }> {
+    return this.ipcRenderer.invoke("fine-tuning:prepare-dataset-from-codebase", params);
+  }
+
+  async prepareDatasetFromChatHistory(params: {
+    datasetId: number;
+    appId: number;
+  }): Promise<{ success: boolean; error?: string }> {
+    return this.ipcRenderer.invoke("fine-tuning:prepare-dataset-from-chat-history", params);
+  }
+
+  async getFineTuningDatasets(params: {
+    appId?: number;
+  }): Promise<{ success: boolean; datasets?: any[]; error?: string }> {
+    return this.ipcRenderer.invoke("fine-tuning:get-datasets", params);
+  }
+
+  async getFineTuningDataset(params: {
+    datasetId: number;
+  }): Promise<{ success: boolean; dataset?: any; error?: string }> {
+    return this.ipcRenderer.invoke("fine-tuning:get-dataset", params);
+  }
+
+  async createFineTuningJob(params: {
+    name: string;
+    description?: string;
+    baseModel: string;
+    datasetId: number;
+    epochs?: number;
+    learningRate?: number;
+    batchSize?: number;
+    validationSplit?: number;
+    hyperparameters?: Record<string, any>;
+  }): Promise<{ success: boolean; jobId?: number; error?: string }> {
+    return this.ipcRenderer.invoke("fine-tuning:create-job", params);
+  }
+
+  async startFineTuningJob(params: {
+    jobId: number;
+  }): Promise<{ success: boolean; error?: string }> {
+    return this.ipcRenderer.invoke("fine-tuning:start-job", params);
+  }
+
+  async getFineTuningJobs(params: {
+    datasetId?: number;
+  }): Promise<{ success: boolean; jobs?: any[]; error?: string }> {
+    return this.ipcRenderer.invoke("fine-tuning:get-jobs", params);
+  }
+
+  async getFineTuningJob(params: {
+    jobId: number;
+  }): Promise<{ success: boolean; job?: any; error?: string }> {
+    return this.ipcRenderer.invoke("fine-tuning:get-job", params);
+  }
+
+  async cancelFineTuningJob(params: {
+    jobId: number;
+  }): Promise<{ success: boolean; error?: string }> {
+    return this.ipcRenderer.invoke("fine-tuning:cancel-job", params);
+  }
+
+  async evaluateFineTunedModel(params: {
+    jobId: number;
+    testDatasetPath?: string;
+  }): Promise<{ success: boolean; error?: string }> {
+    return this.ipcRenderer.invoke("fine-tuning:evaluate-model", params);
+  }
+
+  async getFineTuningJobEvaluations(params: {
+    jobId: number;
+  }): Promise<{ success: boolean; evaluations?: any[]; error?: string }> {
+    return this.ipcRenderer.invoke("fine-tuning:get-job-evaluations", params);
+  }
+
+  async deleteFineTuningDataset(params: {
+    datasetId: number;
+  }): Promise<{ success: boolean; error?: string }> {
+    return this.ipcRenderer.invoke("fine-tuning:delete-dataset", params);
+  }
+
+  async deleteFineTuningJob(params: {
+    jobId: number;
+  }): Promise<{ success: boolean; error?: string }> {
+    return this.ipcRenderer.invoke("fine-tuning:delete-job", params);
+  }
 }

@@ -7,6 +7,7 @@ import { providerSettingsRoute } from "./routes/settings/providers/$provider";
 import { appDetailsRoute } from "./routes/app-details";
 import { hubRoute } from "./routes/hub";
 import { libraryRoute } from "./routes/library";
+import { fineTuningRoute } from "./routes/fine-tuning";
 
 const routeTree = rootRoute.addChildren([
   homeRoute,
@@ -14,6 +15,7 @@ const routeTree = rootRoute.addChildren([
   libraryRoute,
   chatRoute,
   appDetailsRoute,
+  fineTuningRoute,
   settingsRoute.addChildren([providerSettingsRoute]),
 ]);
 

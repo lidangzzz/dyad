@@ -106,11 +106,6 @@ export const versions = sqliteTable(
   ],
 );
 
-// Define relations
-export const appsRelations = relations(apps, ({ many }) => ({
-  chats: many(chats),
-  versions: many(versions),
-}));
 
 export const chatsRelations = relations(chats, ({ many, one }) => ({
   messages: many(messages),
@@ -188,6 +183,45 @@ export const versionsRelations = relations(versions, ({ one }) => ({
   }),
 }));
 
+// Define relations for fine-tuning tables
+export const fineTuningDatasetsRelations = relations(
+  fineTuningDatasets,
+  ({ one, many }) => ({
+    app: one(apps, {
+      fields: [fineTuningDatasets.appId],
+      references: [apps.id],
+    }),
+    jobs: many(fineTuningJobs),
+  }),
+);
+
+export const fineTuningJobsRelations = relations(
+  fineTuningJobs,
+  ({ one, many }) => ({
+    dataset: one(fineTuningDatasets, {
+      fields: [fineTuningJobs.datasetId],
+      references: [fineTuningDatasets.id],
+    }),
+    evaluations: many(fineTuningEvaluations),
+  }),
+);
+
+export const fineTuningEvaluationsRelations = relations(
+  fineTuningEvaluations,
+  ({ one }) => ({
+    job: one(fineTuningJobs, {
+      fields: [fineTuningEvaluations.jobId],
+      references: [fineTuningJobs.id],
+    }),
+  }),
+);
+
+export const appsRelations = relations(apps, ({ many }) => ({
+  chats: many(chats),
+  versions: many(versions),
+  fineTuningDatasets: many(fineTuningDatasets),
+}));
+
 // --- MCP (Model Context Protocol) tables ---
 export const mcpServers = sqliteTable("mcp_servers", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -226,4 +260,80 @@ export const mcpToolConsents = sqliteTable(
       .default(sql`(unixepoch())`),
   },
   (table) => [unique("uniq_mcp_consent").on(table.serverId, table.toolName)],
+);
+
+// --- AI Model Fine-tuning tables ---
+export const fineTuningDatasets = sqliteTable(
+  "fine_tuning_datasets",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    name: text("name").notNull(),
+    description: text("description"),
+    appId: integer("app_id").references(() => apps.id, { onDelete: "cascade" }),
+    status: text("status", { enum: ["preparing", "ready", "error"] })
+      .notNull()
+      .default("preparing"),
+    samplesCount: integer("samples_count").default(0),
+    filePath: text("file_path"),
+    errorMessage: text("error_message"),
+    metadata: text("metadata", { mode: "json" }),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .default(sql`(unixepoch())`),
+    updatedAt: integer("updated_at", { mode: "timestamp" })
+      .notNull()
+      .default(sql`(unixepoch())`),
+  },
+);
+
+export const fineTuningJobs = sqliteTable(
+  "fine_tuning_jobs",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    name: text("name").notNull(),
+    description: text("description"),
+    baseModel: text("base_model").notNull(),
+    datasetId: integer("dataset_id")
+      .notNull()
+      .references(() => fineTuningDatasets.id, { onDelete: "cascade" }),
+    status: text("status", {
+      enum: ["queued", "running", "completed", "failed", "cancelled"],
+    })
+      .notNull()
+      .default("queued"),
+    providerJobId: text("provider_job_id"),
+    fineTunedModelId: text("fine_tuned_model_id"),
+    epochs: integer("epochs").default(3),
+    learningRate: text("learning_rate", { mode: "json" }), // Store as string to avoid precision issues
+    batchSize: integer("batch_size").default(1),
+    validationSplit: text("validation_split"),
+    hyperparameters: text("hyperparameters", { mode: "json" }),
+    trainingMetrics: text("training_metrics", { mode: "json" }),
+    evaluationMetrics: text("evaluation_metrics", { mode: "json" }),
+    errorMessage: text("error_message"),
+    startedAt: integer("started_at", { mode: "timestamp" }),
+    completedAt: integer("completed_at", { mode: "timestamp" }),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .default(sql`(unixepoch())`),
+    updatedAt: integer("updated_at", { mode: "timestamp" })
+      .notNull()
+      .default(sql`(unixepoch())`),
+  },
+);
+
+export const fineTuningEvaluations = sqliteTable(
+  "fine_tuning_evaluations",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    jobId: integer("job_id")
+      .notNull()
+      .references(() => fineTuningJobs.id, { onDelete: "cascade" }),
+    testDatasetPath: text("test_dataset_path"),
+    metrics: text("metrics", { mode: "json" }).notNull(),
+    sampleEvaluations: text("sample_evaluations", { mode: "json" }),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .default(sql`(unixepoch())`),
+  },
 );
