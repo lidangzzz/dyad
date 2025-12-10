@@ -125,6 +125,7 @@ export function AppSidebar() {
           setHoverState("clear-hover");
         }
       }}
+      aria-label="Application navigation sidebar"
     >
       <SidebarContent className="overflow-hidden">
         <div className="flex mt-8">
@@ -154,8 +155,9 @@ export function AppSidebar() {
               size="sm"
               className="font-medium w-14 flex flex-col items-center gap-1 h-14 mb-2 rounded-2xl"
               onClick={() => setIsHelpDialogOpen(true)} // Open dialog on click
+              aria-label="Open help dialog"
             >
-              <HelpCircle className="h-5 w-5" />
+              <HelpCircle className="h-5 w-5" aria-hidden="true" />
               <span className={"text-xs"}>Help</span>
             </SidebarMenuButton>
             <HelpDialog
@@ -214,9 +216,11 @@ function AppIcons({
                         onHoverChange("start-hover:library");
                       }
                     }}
+                    aria-label={`Navigate to ${item.title}`}
+                    aria-current={isActive ? 'page' : undefined}
                   >
                     <div className="flex flex-col items-center gap-1">
-                      <item.icon className="h-5 w-5" />
+                      <item.icon className="h-5 w-5" aria-hidden="true" />
                       <span className={"text-xs"}>{item.title}</span>
                     </div>
                   </Link>

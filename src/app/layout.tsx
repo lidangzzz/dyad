@@ -12,6 +12,11 @@ import { useSettings } from "@/hooks/useSettings";
 import type { ZoomLevel } from "@/lib/schemas";
 import { selectedComponentsPreviewAtom } from "@/atoms/previewAtoms";
 import { chatInputValueAtom } from "@/atoms/chatAtoms";
+import { KeyboardShortcutsManager } from "@/components/KeyboardShortcutsManager";
+import { SkipNavLink } from "@/components/SkipNavLink";
+import { Announcer } from "@/components/Announcer";
+import { CommandPalette } from "@/components/CommandPalette";
+import { KeyboardShortcutsHelp } from "@/components/KeyboardShortcutsHelp";
 
 const DEFAULT_ZOOM_LEVEL: ZoomLevel = "100";
 
@@ -80,11 +85,19 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <ThemeProvider>
         <DeepLinkProvider>
           <SidebarProvider>
+            <SkipNavLink />
+            <Announcer />
+            <KeyboardShortcutsManager />
+            <CommandPalette />
+            <KeyboardShortcutsHelp />
             <TitleBar />
             <AppSidebar />
             <div
-              id="layout-main-content-container"
+              id="main-content"
+              tabIndex={-1}
               className="flex h-screenish w-full overflow-x-hidden mt-12 mb-4 mr-4 border-t border-l border-border rounded-lg bg-background"
+              role="main"
+              aria-label="Main application content"
             >
               {children}
             </div>

@@ -20,6 +20,8 @@ import {
   type BeautifulMentionsMenuItemProps,
 } from "lexical-beautiful-mentions";
 import { KEY_ENTER_COMMAND, COMMAND_PRIORITY_HIGH } from "lexical";
+import { useRegisterShortcut } from "@/hooks/useGlobalShortcuts";
+import { useAnnouncement } from "@/components/Announcer";
 import { useLoadApps } from "@/hooks/useLoadApps";
 import { usePrompts } from "@/hooks/usePrompts";
 import { forwardRef } from "react";
@@ -89,7 +91,7 @@ function CustomMenu({ loading: _loading, ...props }: any) {
   );
 }
 
-// Plugin to handle Enter key
+// Plugin to handle Enter key and Ctrl+Enter shortcuts
 function EnterKeyPlugin({
   onSubmit,
   disableSendButton,
@@ -98,6 +100,7 @@ function EnterKeyPlugin({
   disableSendButton: boolean;
 }) {
   const [editor] = useLexicalComposerContext();
+  const { announce } = useAnnouncement();
 
   useEffect(() => {
     return editor.registerCommand(
@@ -115,16 +118,32 @@ function EnterKeyPlugin({
           return false;
         }
 
-        if (!event.shiftKey && !disableSendButton) {
+        // Handle Ctrl+Enter (or Cmd+Enter on Mac) for sending
+        if ((event.ctrlKey || event.metaKey) && !disableSendButton) {
           event.preventDefault();
+          announce('Sending message');
           onSubmit();
           return true;
         }
+
+        // Handle Shift+Enter for new line
+        if (event.shiftKey) {
+          return false; // Let Lexical handle the new line
+        }
+
+        // Handle regular Enter for sending (only if not disabled)
+        if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !disableSendButton) {
+          event.preventDefault();
+          announce('Sending message');
+          onSubmit();
+          return true;
+        }
+
         return false;
       },
       COMMAND_PRIORITY_HIGH, // Use higher priority to catch before mentions plugin
     );
-  }, [editor, onSubmit, disableSendButton]);
+  }, [editor, onSubmit, disableSendButton, announce]);
 
   return null;
 }
