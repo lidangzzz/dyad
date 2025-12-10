@@ -25,7 +25,10 @@ import {
 } from "../../prompts/supabase_prompt";
 import { getDyadAppPath } from "../../paths/paths";
 import { readSettings } from "../../main/settings";
-import type { ChatResponseEnd, ChatStreamParams } from "../ipc_types";
+import type { ChatResponseEnd } from "../ipc_types";
+import type { ChatStreamParams } from "../validation/schemas";
+import { createValidatedHandler } from "../validation/ipc_validation";
+import { ChatStreamParamsSchema } from "../validation/schemas";
 import {
   CodebaseFile,
   extractCodebase,
@@ -219,7 +222,11 @@ async function processStreamChunks({
 }
 
 export function registerChatStreamHandlers() {
-  ipcMain.handle("chat:stream", async (event, req: ChatStreamParams) => {
+  ipcMain.handle(
+    "chat:stream",
+    createValidatedHandler(
+      ChatStreamParamsSchema,
+      async (event, req: ChatStreamParams) => {
     try {
       const fileUploadsState = FileUploadsState.getInstance();
       let dyadRequestId: string | undefined;
@@ -1449,10 +1456,16 @@ ${problemReport.problems
       FileUploadsState.getInstance().clear(req.chatId);
       return "error";
     }
-  });
+      }
+    ),
+  );
 
   // Handler to cancel an ongoing stream
-  ipcMain.handle("chat:cancel", async (event, chatId: number) => {
+  ipcMain.handle(
+    "chat:cancel",
+    createValidatedHandler(
+      GetChatParamsSchema,  // Reuse schema since it just needs chatId
+      async (event, { chatId }) => {
     const abortController = activeStreams.get(chatId);
 
     if (abortController) {
@@ -1476,7 +1489,9 @@ ${problemReport.problems
     } catch {}
 
     return true;
-  });
+      }
+    ),
+  );
 }
 
 export function formatMessagesForSummary(

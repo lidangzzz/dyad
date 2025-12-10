@@ -2,8 +2,18 @@ import { ipcMain } from "electron";
 import { db } from "../../db";
 import { apps, chats, messages } from "../../db/schema";
 import { desc, eq, and, like } from "drizzle-orm";
+import { z } from "zod";
 import type { ChatSearchResult, ChatSummary } from "../../lib/schemas";
 import { createLoggedHandler } from "./safe_handle";
+import { createValidatedHandler } from "../validation/ipc_validation";
+import {
+  CreateChatParamsSchema,
+  GetChatParamsSchema,
+  GetChatsParamsSchema,
+  SearchChatParamsSchema,
+  ChatIdSchema,
+  AppIdSchema,
+} from "../validation/schemas";
 
 import log from "electron-log";
 import { getDyadAppPath } from "../../paths/paths";
@@ -14,7 +24,11 @@ const logger = log.scope("chat_handlers");
 const handle = createLoggedHandler(logger);
 
 export function registerChatHandlers() {
-  handle("create-chat", async (_, appId: number): Promise<number> => {
+  handle(
+    "create-chat",
+    createValidatedHandler(
+      CreateChatParamsSchema,
+      async (_, { appId, title }): Promise<number> => {
     // Get the app's path first
     const app = await db.query.apps.findFirst({
       where: eq(apps.id, appId),
@@ -44,6 +58,7 @@ export function registerChatHandlers() {
       .insert(chats)
       .values({
         appId,
+        title,
         initialCommitHash,
       })
       .returning();
@@ -52,13 +67,21 @@ export function registerChatHandlers() {
       chat.id,
       "for app:",
       appId,
+      "with title:",
+      title,
       "with initial commit hash:",
       initialCommitHash,
     );
     return chat.id;
-  });
+      }
+    ),
+  );
 
-  ipcMain.handle("get-chat", async (_, chatId: number) => {
+  handle(
+    "get-chat",
+    createValidatedHandler(
+      GetChatParamsSchema,
+      async (_, { chatId }) => {
     const chat = await db.query.chats.findFirst({
       where: eq(chats.id, chatId),
       with: {
@@ -73,9 +96,15 @@ export function registerChatHandlers() {
     }
 
     return chat;
-  });
+      }
+    ),
+  );
 
-  handle("get-chats", async (_, appId?: number): Promise<ChatSummary[]> => {
+  handle(
+    "get-chats",
+    createValidatedHandler(
+      GetChatsParamsSchema,
+      async (_, { appId }): Promise<ChatSummary[]> => {
     // If appId is provided, filter chats for that app
     const query = appId
       ? db.query.chats.findMany({
@@ -100,23 +129,48 @@ export function registerChatHandlers() {
 
     const allChats = await query;
     return allChats;
-  });
+      }
+    ),
+  );
 
-  handle("delete-chat", async (_, chatId: number): Promise<void> => {
-    await db.delete(chats).where(eq(chats.id, chatId));
-  });
+  handle(
+    "delete-chat",
+    createValidatedHandler(
+      GetChatParamsSchema,
+      async (_, { chatId }): Promise<void> => {
+        await db.delete(chats).where(eq(chats.id, chatId));
+      }
+    ),
+  );
 
-  handle("update-chat", async (_, { chatId, title }: UpdateChatParams) => {
-    await db.update(chats).set({ title }).where(eq(chats.id, chatId));
-  });
+  handle(
+    "update-chat",
+    createValidatedHandler(
+      z.object({
+        chatId: ChatIdSchema,
+        title: z.string().max(200, "Title too long").optional(),
+      }),
+      async (_, { chatId, title }) => {
+        await db.update(chats).set({ title }).where(eq(chats.id, chatId));
+      }
+    ),
+  );
 
-  handle("delete-messages", async (_, chatId: number): Promise<void> => {
-    await db.delete(messages).where(eq(messages.chatId, chatId));
-  });
+  handle(
+    "delete-messages",
+    createValidatedHandler(
+      GetChatParamsSchema,
+      async (_, { chatId }): Promise<void> => {
+        await db.delete(messages).where(eq(messages.chatId, chatId));
+      }
+    ),
+  );
 
   handle(
     "search-chats",
-    async (_, appId: number, query: string): Promise<ChatSearchResult[]> => {
+    createValidatedHandler(
+      SearchChatParamsSchema,
+      async (_, { appId, query }): Promise<ChatSearchResult[]> => {
       // 1) Find chats by title and map to ChatSearchResult with no matched message
       const chatTitleMatches = await db
         .select({
@@ -168,6 +222,7 @@ export function registerChatHandlers() {
       );
 
       return uniqueChats;
-    },
+      }
+    ),
   );
 }

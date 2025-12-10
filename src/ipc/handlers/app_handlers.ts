@@ -4,12 +4,14 @@ import { apps, chats, messages } from "../../db/schema";
 import { desc, eq, like } from "drizzle-orm";
 import type {
   App,
+  EditAppFileReturnType,
+} from "../ipc_types";
+import type {
   CreateAppParams,
   RenameBranchParams,
   CopyAppParams,
-  EditAppFileReturnType,
   RespondToAppInputParams,
-} from "../ipc_types";
+} from "../validation/schemas";
 import fs from "node:fs";
 import path from "node:path";
 import { getDyadAppPath, getUserDataPath } from "../../paths/paths";
@@ -40,6 +42,20 @@ import {
 } from "../../supabase_admin/supabase_management_client";
 import { createLoggedHandler } from "./safe_handle";
 import { getLanguageModelProviders } from "../shared/language_model_helpers";
+import { createValidatedHandler, validateFilePath, validateShellCommand } from "../validation/ipc_validation";
+import {
+  CreateAppParamsSchema,
+  GetAppParamsSchema,
+  RunAppParamsSchema,
+  StopAppParamsSchema,
+  EditAppFileParamsSchema,
+  ReadAppFileParamsSchema,
+  DeleteAppParamsSchema,
+  RenameAppParamsSchema,
+  CopyAppParamsSchema,
+  RenameBranchParamsSchema,
+  RespondToAppInputParamsSchema,
+} from "../validation/schemas";
 import { startProxy } from "../utils/start_proxy_server";
 import { Worker } from "worker_threads";
 import { createFromTemplate } from "./createFromTemplate";
@@ -558,10 +574,12 @@ export function registerAppHandlers() {
 
   handle(
     "create-app",
-    async (
-      _,
-      params: CreateAppParams,
-    ): Promise<{ app: any; chatId: number }> => {
+    createValidatedHandler(
+      CreateAppParamsSchema,
+      async (
+        _,
+        params: CreateAppParams,
+      ): Promise<{ app: any; chatId: number }> => {
       const appPath = params.name;
       const fullAppPath = getDyadAppPath(appPath);
       if (fs.existsSync(fullAppPath)) {
@@ -611,12 +629,15 @@ export function registerAppHandlers() {
         .where(eq(chats.id, chat.id));
 
       return { app, chatId: chat.id };
-    },
+      }
+    ),
   );
 
   handle(
     "copy-app",
-    async (_, params: CopyAppParams): Promise<{ app: any }> => {
+    createValidatedHandler(
+      CopyAppParamsSchema,
+      async (_, params: CopyAppParams): Promise<{ app: any }> => {
       const { appId, newAppName, withHistory } = params;
 
       // 1. Check if an app with the new name already exists
@@ -685,10 +706,15 @@ export function registerAppHandlers() {
         .returning();
 
       return { app: newDbApp };
-    },
+      }
+    ),
   );
 
-  handle("get-app", async (_, appId: number): Promise<App> => {
+  handle(
+    "get-app",
+    createValidatedHandler(
+      GetAppParamsSchema,
+      async (_, { appId }): Promise<App> => {
     const app = await db.query.apps.findFirst({
       where: eq(apps.id, appId),
     });
@@ -730,7 +756,9 @@ export function registerAppHandlers() {
       supabaseProjectName,
       vercelTeamSlug,
     };
-  });
+      }
+    ),
+  );
 
   ipcMain.handle("list-apps", async () => {
     const allApps = await db.query.apps.findMany({
@@ -742,9 +770,11 @@ export function registerAppHandlers() {
     };
   });
 
-  ipcMain.handle(
+  handle(
     "read-app-file",
-    async (_, { appId, filePath }: { appId: number; filePath: string }) => {
+    createValidatedHandler(
+      ReadAppFileParamsSchema,
+      async (_, { appId, filePath }) => {
       const app = await db.query.apps.findFirst({
         where: eq(apps.id, appId),
       });
@@ -772,7 +802,9 @@ export function registerAppHandlers() {
         logger.error(`Error reading file ${filePath} for app ${appId}:`, error);
         throw new Error("Failed to read file");
       }
-    },
+        }
+      ),
+    ),
   );
 
   // Do NOT use handle for this, it contains sensitive information.
@@ -787,12 +819,14 @@ export function registerAppHandlers() {
     return envVars;
   });
 
-  ipcMain.handle(
+  handle(
     "run-app",
-    async (
-      event: Electron.IpcMainInvokeEvent,
-      { appId }: { appId: number },
-    ): Promise<void> => {
+    createValidatedHandler(
+      RunAppParamsSchema,
+      async (
+        event: Electron.IpcMainInvokeEvent,
+        { appId, installCommand, startCommand },
+      ): Promise<void> => {
       return withLock(appId, async () => {
         // Check if app is already running
         if (runningApps.has(appId)) {
@@ -819,8 +853,8 @@ export function registerAppHandlers() {
             appId,
             event,
             isNeon: !!app.neonProjectId,
-            installCommand: app.installCommand,
-            startCommand: app.startCommand,
+            installCommand: installCommand ?? app.installCommand,
+            startCommand: startCommand ?? app.startCommand,
           });
 
           return;
@@ -836,12 +870,16 @@ export function registerAppHandlers() {
           throw new Error(`Failed to run app ${appId}: ${error.message}`);
         }
       });
-    },
+        }
+      ),
+    ),
   );
 
-  ipcMain.handle(
+  handle(
     "stop-app",
-    async (_, { appId }: { appId: number }): Promise<void> => {
+    createValidatedHandler(
+      StopAppParamsSchema,
+      async (_, { appId }): Promise<void> => {
       logger.log(
         `Attempting to stop app ${appId}. Current running apps: ${runningApps.size}`,
       );
@@ -886,7 +924,9 @@ export function registerAppHandlers() {
           throw new Error(`Failed to stop app ${appId}: ${error.message}`);
         }
       });
-    },
+        }
+      ),
+    ),
   );
 
   ipcMain.handle(
@@ -987,16 +1027,14 @@ export function registerAppHandlers() {
     },
   );
 
-  ipcMain.handle(
+  handle(
     "edit-app-file",
-    async (
-      _,
-      {
-        appId,
-        filePath,
-        content,
-      }: { appId: number; filePath: string; content: string },
-    ): Promise<EditAppFileReturnType> => {
+    createValidatedHandler(
+      EditAppFileParamsSchema,
+      async (
+        _,
+        { appId, filePath, content },
+      ): Promise<EditAppFileReturnType> => {
       const app = await db.query.apps.findFirst({
         where: eq(apps.id, appId),
       });
@@ -1066,12 +1104,16 @@ export function registerAppHandlers() {
         }
       }
       return {};
-    },
+        }
+      ),
+    ),
   );
 
-  ipcMain.handle(
+  handle(
     "delete-app",
-    async (_, { appId }: { appId: number }): Promise<void> => {
+    createValidatedHandler(
+      DeleteAppParamsSchema,
+      async (_, { appId }): Promise<void> => {
       // Static server worker is NOT terminated here anymore
 
       return withLock(appId, async () => {
@@ -1118,15 +1160,16 @@ export function registerAppHandlers() {
           );
         }
       });
-    },
+        }
+      ),
+    ),
   );
 
-  ipcMain.handle(
+  handle(
     "add-to-favorite",
-    async (
-      _,
-      { appId }: { appId: number },
-    ): Promise<{ isFavorite: boolean }> => {
+    createValidatedHandler(
+      GetAppParamsSchema,  // Reuse schema since it just needs appId
+      async (_, { appId }): Promise<{ isFavorite: boolean }> => {
       return withLock(appId, async () => {
         try {
           // Fetch the current isFavorite value
@@ -1165,19 +1208,16 @@ export function registerAppHandlers() {
           throw new Error(`Failed to toggle favorite status: ${error.message}`);
         }
       });
-    },
+        }
+      ),
+    ),
   );
 
-  ipcMain.handle(
+  handle(
     "rename-app",
-    async (
-      _,
-      {
-        appId,
-        appName,
-        appPath,
-      }: { appId: number; appName: string; appPath: string },
-    ): Promise<void> => {
+    createValidatedHandler(
+      RenameAppParamsSchema,
+      async (_, { appId, appName, appPath }): Promise<void> => {
       return withLock(appId, async () => {
         // Check if app exists
         const app = await db.query.apps.findFirst({
@@ -1308,10 +1348,12 @@ export function registerAppHandlers() {
           throw new Error(`Failed to update app in database: ${error.message}`);
         }
       });
-    },
+        }
+      ),
+    ),
   );
 
-  ipcMain.handle("reset-all", async (): Promise<void> => {
+  handle("reset-all", async (): Promise<void> => {
     logger.log("start: resetting all apps and settings.");
     // Stop all running apps first
     logger.log("stopping all running apps...");
